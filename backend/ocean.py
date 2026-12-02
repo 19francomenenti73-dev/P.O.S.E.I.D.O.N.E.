@@ -29,6 +29,9 @@ def main():
     now=dt.datetime.now(dt.timezone.utc)
     day=(now-dt.timedelta(days=1)).strftime('%Y%m%d')
     url=f'https://nomads.ncep.noaa.gov/pub/data/nccf/com/rtofs/prod/rtofs.{day}/rtofs_glo_2ds_f024_prog.nc'
+    outpath=Path('data/ocean.json')
+    if outpath.exists() and json.loads(outpath.read_text()).get('source_url')==url:
+        print('Ocean field already acquired'); return
     with tempfile.TemporaryDirectory() as tmp:
         p=Path(tmp)/'ocean.nc'
         with urllib.request.urlopen(url,timeout=120) as r,p.open('wb') as out:
@@ -42,5 +45,8 @@ def main():
         for i in (2,3,4):
             print('Range',d['units'][i],min(p[i] for p in d['points']),max(p[i] for p in d['points']))
         print('Encoded bytes',len(json.dumps(d,allow_nan=False)))
-        print('Diagnostic only: redistribution gate remains closed')
+        d.update(source_url=url,attribution='NOAA/NCEP RTOFS HYCOM; regional extraction by Nowcasting Italia',retrieved_at=now.isoformat(),disclaimer='Model output, not observations; not for navigation')
+        outpath.parent.mkdir(exist_ok=True)
+        tmpout=outpath.with_suffix('.tmp'); tmpout.write_text(json.dumps(d,allow_nan=False,separators=(',',':'))); tmpout.replace(outpath)
+        print('Ocean dataset exported')
 if __name__=='__main__': main()
