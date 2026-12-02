@@ -25,6 +25,7 @@ if not raw.startswith(b"GRIB") or len(raw)>12*1024*1024:
 with tempfile.TemporaryFile() as f:
     f.write(raw); f.seek(0)
     fields=[]
+    grids={}
     while True:
         g=e.codes_grib_new_from_file(f)
         if g is None: break
@@ -38,7 +39,16 @@ with tempfile.TemporaryFile() as f:
             ok=[float(v) for v in vals if math.isfinite(v) and v!=missing]
             if not ok: raise RuntimeError("Empty field")
             fields.append(short)
+            lats=e.codes_get_array(g,"latitudes")
+            lons=e.codes_get_array(g,"longitudes")
+            grids[short]={(round(float(y),5),round((float(x)+180)%360-180,5)):round(float(v),3) for y,x,v in zip(lats,lons,vals) if math.isfinite(v) and v!=missing}
             print(name,short,e.codes_get(g,"units"),valid.isoformat(),len(ok),min(ok),max(ok))
         finally: e.codes_release(g)
     if len(fields)!=3 or len(set(fields))!=3: raise RuntimeError("Expected three distinct fields")
-print("GFSwave diagnostic passed; no dataset published.")
+import json
+assert set(grids)=={"swh","perpw","dirpw"}
+keys=set.intersection(*(set(v) for v in grids.values()))
+assert keys
+Path("data").mkdir(exist_ok=True)
+Path("data/waves.json").write_text(json.dumps({"source":"NOAA GFSwave","cycle":cycle.isoformat(),"valid_at":valid.isoformat(),"points":[[y,x,grids["swh"][y,x],grids["perpw"][y,x],grids["dirpw"][y,x]] for y,x in sorted(keys)]},separators=(",",":")))
+print("Wave grid prepared:",len(keys))
