@@ -17,3 +17,22 @@ for age in (1,0,2):
     if found: break
 if not found: raise SystemExit("No confirmed product endpoint")
 print("Endpoint diagnostic only; no data published")
+
+from pathlib import Path
+import tempfile
+from netCDF4 import Dataset
+url=next((u for u in found if u.endswith('_prog.nc')),None)
+if not url: raise SystemExit('Prognostic product unavailable')
+with tempfile.TemporaryDirectory() as tmp:
+    p=Path(tmp)/'ocean.nc'
+    with urllib.request.urlopen(url,timeout=120) as r,p.open('wb') as out:
+        total=0
+        while chunk:=r.read(1024*1024):
+            total+=len(chunk)
+            if total>250_000_000: raise ValueError('Download limit exceeded')
+            out.write(chunk)
+    with Dataset(p) as ds:
+        print('GLOBAL', {k:str(ds.getncattr(k))[:500] for k in ds.ncattrs()})
+        for name,v in ds.variables.items():
+            print('VARIABLE',name,v.dimensions,v.shape,{k:str(v.getncattr(k))[:300] for k in v.ncattrs()})
+        print('SCHEMA diagnostic passed')
