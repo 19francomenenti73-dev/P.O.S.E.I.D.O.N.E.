@@ -9,4 +9,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 -m pip install netCDF4
-      - run: python3 backend/ocean_probe.py
+      - run: python3 backend/ocean.py
